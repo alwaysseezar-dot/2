@@ -1,0 +1,68 @@
+name: Temporary ZIP extraction for read-only audit
+
+on:
+  push:
+    branches:
+      - audit_zip_extract_2026_12_25
+    paths:
+      - ".github/workflows/audit-zip-extract.yml"
+      - "WiFiYar-android-alpha-0.2-fixed.zip"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-zip-extract
+  cancel-in-progress: true
+
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Validate and extract source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import zipfile
+
+          archive = Path("WiFiYar-android-alpha-0.2-fixed.zip")
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
+          out = Path("extracted")
+          out.mkdir()
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              total = sum(info.file_size for info in infos)
+              if total > 200 * 1024 * 1024:
+                  raise SystemExit(f"Archive expands beyond 200 MiB: {total}")
+              for info in infos:
+                  name = info.filename.replace("\\", "/")
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  if info.file_size > 50 * 1024 * 1024:
+                      raise SystemExit(f"Unexpectedly large file: {info.filename}")
+              zf.extractall(out)
+
+          extracted = [p for p in out.rglob("*") if p.is_file()]
+          print(f"Extracted {len(extracted)} files ({total} uncompressed bytes).")
+          if not (out / "WiFiYar-android_alpha_0_2_webview" / "wifiyar").is_dir():
+              raise SystemExit("Expected WiFiYar backend source directory was not found.")
+          PY
+
+      - name: Upload extracted source for inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wifiyar-extracted-source-audit
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 1
