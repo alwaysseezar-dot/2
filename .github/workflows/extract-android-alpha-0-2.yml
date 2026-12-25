@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - android-alpha-0.2-extract
+    paths:
+      - "WiFiYar-android-alpha-0.2-fixed.zip"
+      - ".github/workflows/extract-android-alpha-0-2.yml"
 
 permissions:
   contents: write
@@ -25,7 +28,7 @@ jobs:
       - name: Extract source archive
         run: |
           mkdir -p extracted-source
-          unzip -q "WiFiYar-android-alpha-0.2-fixed.zip" -d extracted-source
+          unzip -oq "WiFiYar-android-alpha-0.2-fixed.zip" -d extracted-source
           echo "Extracted file count:"
           find extracted-source -type f | wc -l
           echo "Top-level entries:"
