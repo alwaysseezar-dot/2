@@ -1,1 +1,0 @@
-This marker commit triggers the isolated GitHub Actions extraction workflow. The archive is not modified.
