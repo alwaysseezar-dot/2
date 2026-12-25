@@ -1,0 +1,46 @@
+name: Extract Android Alpha 0.2 ZIP
+
+on:
+  push:
+    branches:
+      - android-alpha-0.2-extract
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout extraction branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify archive
+        run: |
+          test -f "WiFiYar-android-alpha-0.2-fixed.zip"
+          unzip -t "WiFiYar-android-alpha-0.2-fixed.zip"
+
+      - name: Extract source archive
+        run: |
+          mkdir -p extracted-source
+          unzip -q "WiFiYar-android-alpha-0.2-fixed.zip" -d extracted-source
+          echo "Extracted file count:"
+          find extracted-source -type f | wc -l
+          echo "Top-level entries:"
+          find extracted-source -mindepth 1 -maxdepth 2 -print | sort | head -200
+
+      - name: Publish extracted source on dedicated branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extracted-source
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit."
+            exit 0
+          fi
+          git commit -m "Extract Android Alpha 0.2 source archive"
+          git push origin HEAD:android-alpha-0.2-extract
